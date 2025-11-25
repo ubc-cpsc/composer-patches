@@ -35,10 +35,17 @@ class RepatchCommand extends PatchesCommandBase
             ->getRepositoryManager()
             ->getLocalRepository();
 
-        $patched_packages = $patchCollection->getPatchedPackages();
-        $packages = array_filter($localRepository->getPackages(), function ($val) use ($patched_packages) {
-            return in_array($val->getName(), $patched_packages);
-        });
+        $statePackages = $plugin->getPatchedPackagesState()->all();
+        $patched_packages = array_unique(array_merge($patchCollection->getPatchedPackages(), $statePackages));
+        $packages = array_values(array_filter($localRepository->getPackages(), function ($val) use ($patched_packages) {
+            return in_array($val->getName(), $patched_packages, true);
+        }));
+
+        $packageNames = array_map(static fn($package) => $package->getName(), $packages);
+        $stalePackages = array_diff($statePackages, $packageNames);
+        foreach ($stalePackages as $packageName) {
+            $plugin->getPatchedPackagesState()->remove($packageName);
+        }
 
         // Remove patched packages so that we can re-install/re-patch.
         $promises = [];
@@ -52,6 +59,9 @@ class RepatchCommand extends PatchesCommandBase
         $promises = array_filter($promises);
         if (!empty($promises)) {
             $this->requireComposer()->getLoop()->wait($promises);
+        }
+        foreach ($packages as $package) {
+            $plugin->getPatchedPackagesState()->remove($package->getName());
         }
 
         $input = new ArrayInput(['command' => 'install']);

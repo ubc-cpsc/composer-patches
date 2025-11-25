@@ -37,11 +37,9 @@ If you're installing the project from scratch:
 
 1. Delete the patch definition from your `composer.json` or external patches file.
 2. Run [`composer patches-relock`]({{< relref "commands.md#composer-patches-relock" >}}) to regenerate `patches.lock.json` with your new patch.
-3. Manually delete the dependency that you removed a patch from (the location of the dependency will vary by project, but a good starting point is to look in the `vendor/` directory).
-4. Run [`composer patches-repatch`]({{< relref "commands.md#composer-patches-repatch" >}}) to delete patched dependencies and reinstall them with any defined patches {{< warning title="Running `composer patches-repatch` will delete data" >}}
+3. Run [`composer patches-repatch`]({{< relref "commands.md#composer-patches-repatch" >}}) to delete patched dependencies and reinstall them with any defined patches. Composer Patches keeps track of packages that previously had patches applied, so this command will also remove now-unpatched dependencies automatically. {{< warning title="Running `composer patches-repatch` will delete data" >}}
 Ensure that you don't have any unsaved changes in any patched dependencies in your project.
 {{< /warning >}}
-5. If your patch definition was removed from  `composer.json`, run `composer update --lock` to update the content hash in `composer.lock`.
-6. Commit any related changes to your external patches file (if configured), `composer.json`, `composer.lock`, and `patches.lock.json`.
-
+4. If your patch definition was removed from  `composer.json`, run `composer update --lock` to update the content hash in `composer.lock`.
+5. Commit any related changes to your external patches file (if configured), `composer.json`, `composer.lock`, and `patches.lock.json`.
 

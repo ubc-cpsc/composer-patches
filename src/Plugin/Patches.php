@@ -21,6 +21,7 @@ use Composer\Package\PackageInterface;
 use Composer\Plugin\Capability\CommandProvider as CommandProviderCapability;
 use Composer\Plugin\Capable;
 use Composer\Plugin\PluginInterface;
+use Composer\Util\Filesystem;
 use Composer\Util\ProcessExecutor;
 use cweagans\Composer\Capability\CommandProvider;
 use cweagans\Composer\Capability\Downloader\CoreDownloaderProvider;
@@ -36,6 +37,7 @@ use cweagans\Composer\Event\PatchEvents;
 use cweagans\Composer\Locker;
 use cweagans\Composer\Patch;
 use cweagans\Composer\PatchCollection;
+use cweagans\Composer\PatchedPackagesState;
 use cweagans\Composer\Patcher;
 use cweagans\Composer\Resolver;
 use cweagans\Composer\Util;
@@ -72,11 +74,6 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
     protected array $patches;
 
     /**
-     * @var array $installedPatches
-     */
-    protected array $installedPatches;
-
-    /**
      * @var ?PatchCollection $patchCollection
      */
     protected ?PatchCollection $patchCollection;
@@ -84,6 +81,8 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
     protected Locker $locker;
 
     protected JsonFile $lockFile;
+
+    protected PatchedPackagesState $patchedPackagesState;
 
     /**
      * Get the path to the current patches lock file.
@@ -114,13 +113,15 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
         $this->io = $io;
         $this->executor = new ProcessExecutor($this->io);
         $this->patches = array();
-        $this->installedPatches = array();
         $this->lockFile = new JsonFile(
             static::getPatchesLockFilePath(),
             null,
             $this->io
         );
         $this->locker = new Locker($this->lockFile);
+        $this->patchedPackagesState = new PatchedPackagesState(
+            $this->buildPatchedPackagesStatePath($composer)
+        );
         $this->configuration = [
             'disable-resolvers' => [
                 'type' => 'list',
@@ -321,7 +322,9 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
         }
 
         // If there aren't any patches, there's nothing to do.
-        if (empty($this->patchCollection->getPatchesForPackage($package->getName()))) {
+        $patchesForPackage = $this->patchCollection->getPatchesForPackage($package->getName());
+        if (empty($patchesForPackage)) {
+            $this->patchedPackagesState->remove($package->getName());
             $this->io->write(
                 "No patches found for <info>{$package->getName()}</info>",
                 true,
@@ -336,7 +339,7 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
 
         $this->io->write("  - Patching <info>{$package->getName()}</info>");
 
-        foreach ($this->patchCollection->getPatchesForPackage($package->getName()) as $patch) {
+        foreach ($patchesForPackage as $patch) {
             /** @var $patch Patch */
 
             // Download patch.
@@ -366,6 +369,7 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
             true,
             IOInterface::DEBUG
         );
+        $this->patchedPackagesState->add($package->getName());
     }
 
     /**
@@ -403,11 +407,28 @@ class Patches implements PluginInterface, EventSubscriberInterface, Capable
         return $this->patchCollection;
     }
 
+    public function getPatchedPackagesState(): PatchedPackagesState
+    {
+        return $this->patchedPackagesState;
+    }
+
     public function deactivate(Composer $composer, IOInterface $io)
     {
     }
 
     public function uninstall(Composer $composer, IOInterface $io)
     {
+    }
+
+    protected function buildPatchedPackagesStatePath(Composer $composer): string
+    {
+        $vendorDir = $composer->getConfig()->get('vendor-dir');
+        $filesystem = new Filesystem();
+        if (!$filesystem->isAbsolutePath($vendorDir)) {
+            $baseDir = dirname(realpath(\Composer\Factory::getComposerFile()));
+            $vendorDir = $baseDir . DIRECTORY_SEPARATOR . $vendorDir;
+        }
+
+        return $vendorDir . DIRECTORY_SEPARATOR . 'composer-patches' . DIRECTORY_SEPARATOR . 'patched-packages.json';
     }
 }

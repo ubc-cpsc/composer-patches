@@ -13,7 +13,7 @@ weight: 50
 ## `composer patches-repatch`
 **Alias**: `composer prp`
 
-`patches-repatch` causes all patched dependencies to be deleted and re-installed, which causes patches to be re-applied to those dependencies. This command should be used when changing the list of patches in your project. See the [recommended workflows]({{< relref "recommended-workflows.md" >}}) page for details.
+`patches-repatch` causes all patched dependencies to be deleted and re-installed, which causes patches to be re-applied to those dependencies. Composer Patches records which packages previously had patches applied so that this command can also clean up dependencies whose patches were removed. This command should be used when changing the list of patches in your project. See the [recommended workflows]({{< relref "recommended-workflows.md" >}}) page for details.
 
 ---
 
